@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Validate and export Lean Rules packs to multiple AI coding tools."""
+
+from __future__ import annotations
+
+import argparse
+import math
+import re
+import sys
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+TOKEN_BUDGETS = {
+    "rule": 250,
+    "stack": 400,
+    "skill": 600,
+}
+
+REQUIRED_FIELDS = ("name", "category", "description", "prevents", "targets", "last_tested")
+VALID_TARGETS = {"agents", "claude", "cursor", "copilot"}
+
+
+@dataclass
+class Pack:
+    pack_id: str
+    path: Path
+    meta: dict[str, object]
+    body: str
+    tokens: int
+
+
+def estimate_tokens(text: str) -> int:
+    return math.ceil(len(text.strip()) / 4)
+
+
+def parse_value(raw: str) -> object:
+    raw = raw.strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        if not inner:
+            return []
+        return [item.strip().strip("\"'") for item in inner.split(",")]
+    return raw.strip("\"'")
+
+
+def parse_pack(path: Path, pack_id: str) -> Pack:
+    content = path.read_text(encoding="utf-8")
+    match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n(.*)$", content, re.DOTALL)
+    if not match:
+        raise ValueError(f"{pack_id}: missing YAML frontmatter block")
+
+    raw_meta, body = match.group(1), match.group(2).strip()
+    meta: dict[str, object] = {}
+    for line in raw_meta.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" not in line:
+            raise ValueError(f"{pack_id}: invalid frontmatter line: {line!r}")
+        key, val = line.split(":", 1)
+        meta[key.strip()] = parse_value(val)
+
+    return Pack(
+        pack_id=pack_id,
+        path=path,
+        meta=meta,
+        body=body,
+        tokens=estimate_tokens(body),
+    )
+
+
+def discover_packs() -> list[Pack]:
+    packs: list[Pack] = []
+    for folder, expected_glob in (("rules", "*.md"), ("stacks", "*.md")):
+        dir_path = ROOT / folder
+        if dir_path.exists():
+            for p in sorted(dir_path.glob(expected_glob)):
+                packs.append(parse_pack(p, f"{folder}/{p.stem}"))
+
+    skills_dir = ROOT / "skills"
+    if skills_dir.exists():
+        for skill_file in sorted(skills_dir.glob("*/SKILL.md")):
+            pack_id = f"skills/{skill_file.parent.name}"
+            packs.append(parse_pack(skill_file, pack_id))
+
+    return packs
+
+
+def validate_pack(pack: Pack) -> list[str]:
+    errors: list[str] = []
+    for field in REQUIRED_FIELDS:
+        if field not in pack.meta or not pack.meta[field]:
+            errors.append(f"{pack.pack_id}: missing required field '{field}'")
+
+    category = str(pack.meta.get("category", ""))
+    if category not in TOKEN_BUDGETS:
+        errors.append(f"{pack.pack_id}: invalid category '{category}' (expected rule|stack|skill)")
+    else:
+        budget = TOKEN_BUDGETS[category]
+        if pack.tokens > budget:
+            errors.append(f"{pack.pack_id}: {pack.tokens} est. tokens exceeds {category} budget of {budget}")
+
+    expected_name = pack.pack_id.split("/", 1)[1]
+    if pack.meta.get("name") != expected_name:
+        errors.append(f"{pack.pack_id}: frontmatter name '{pack.meta.get('name')}' must match '{expected_name}'")
+
+    targets = pack.meta.get("targets", [])
+    if not isinstance(targets, list) or not set(targets).issubset(VALID_TARGETS):
+        errors.append(f"{pack.pack_id}: invalid targets {targets!r}")
+
+    last_tested = str(pack.meta.get("last_tested", ""))
+    try:
+        date.fromisoformat(last_tested)
+    except ValueError:
+        errors.append(f"{pack.pack_id}: invalid last_tested date '{last_tested}' (expected YYYY-MM-DD)")
+
+    if not pack.body:
+        errors.append(f"{pack.pack_id}: body cannot be empty")
+
+    return errors
+
+
+def cmd_validate() -> int:
+    packs = discover_packs()
+    all_errors: list[str] = []
+    for pack in packs:
+        all_errors.extend(validate_pack(pack))
+
+    if all_errors:
+        for err in all_errors:
+            print(f"ERROR: {err}", file=sys.stderr)
+        return 1
+
+    total_tokens = sum(p.tokens for p in packs)
+    print(f"OK: {len(packs)} packs validated ({total_tokens} total est. tokens).")
+    return 0
+
+
+def cmd_list() -> int:
+    packs = discover_packs()
+    print(f"{'PACK ID':<28} {'CAT':<7} {'TOKENS':>6}  DESCRIPTION")
+    print("-" * 80)
+    for p in packs:
+        cat = str(p.meta.get("category", ""))
+        desc = str(p.meta.get("description", ""))
+        print(f"{p.pack_id:<28} {cat:<7} {p.tokens:>6}  {desc}")
+    return 0
+
+
+def format_cursor_mdc(pack: Pack) -> str:
+    desc = str(pack.meta.get("description", ""))
+    globs = pack.meta.get("globs", ["**/*"])
+    glob_str = ", ".join(str(g) for g in globs) if isinstance(globs, list) else str(globs)
+    always_apply = "true" if pack.meta.get("category") == "rule" else "false"
+    return (
+        f"---\n"
+        f"description: {desc}\n"
+        f"globs: {glob_str}\n"
+        f"alwaysApply: {always_apply}\n"
+        f"---\n\n"
+        f"{pack.body}\n"
+    )
+
+
+def cmd_export(target: str, pack_ids: list[str], out: str) -> int:
+    pack_map = {p.pack_id: p for p in discover_packs()}
+    selected: list[Pack] = []
+    for pid in pack_ids:
+        if pid not in pack_map:
+            print(f"ERROR: unknown pack '{pid}'", file=sys.stderr)
+            return 1
+        pack = pack_map[pid]
+        if target not in pack.meta.get("targets", []):
+            print(f"ERROR: pack '{pid}' does not support target '{target}'", file=sys.stderr)
+            return 1
+        selected.append(pack)
+
+    out_path = Path(out)
+    if target == "cursor":
+        out_path.mkdir(parents=True, exist_ok=True)
+        for pack in selected:
+            filename = f"{pack.meta['name']}.mdc"
+            (out_path / filename).write_text(format_cursor_mdc(pack), encoding="utf-8")
+        print(f"Exported {len(selected)} Cursor .mdc files to {out_path}")
+        return 0
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    total_tokens = sum(p.tokens for p in selected)
+    header = (
+        f"<!-- Generated by Lean Rules (target={target}, ~{total_tokens} tokens) -->\n\n"
+    )
+    combined = header + "\n\n---\n\n".join(p.body for p in selected) + "\n"
+    out_path.write_text(combined, encoding="utf-8")
+    print(f"Exported {len(selected)} packs (~{total_tokens} est. tokens) to {out_path}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate and export instruction packs.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("validate", help="Validate all packs against SPEC.md")
+    sub.add_parser("list", help="List available packs and token estimates")
+
+    exp = sub.add_parser("export", help="Export packs for a target tool")
+    exp.add_argument("--target", required=True, choices=sorted(VALID_TARGETS))
+    exp.add_argument("--packs", nargs="+", required=True, help="Pack IDs (e.g. rules/git-workflow)")
+    exp.add_argument("--out", required=True, help="Output file path (or directory for cursor)")
+
+    args = parser.parse_args()
+    if args.command == "validate":
+        return cmd_validate()
+    if args.command == "list":
+        return cmd_list()
+    if args.command == "export":
+        return cmd_export(args.target, args.packs, args.out)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

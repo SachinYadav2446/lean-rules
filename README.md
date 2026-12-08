@@ -29,6 +29,20 @@ Author once in this repository's canonical Markdown + YAML frontmatter format, t
 
 ## Quick Start
 
+### Option A: Run directly without cloning (`uvx` / `pip`)
+
+```bash
+# Export a built-in preset directly into your project
+uvx --from git+https://github.com/SachinYadav2446/lean-rules.git lean-rules export \
+  --target agents \
+  --preset python-api \
+  --out ./AGENTS.md
+```
+
+Or install once with `pip install git+https://github.com/SachinYadav2446/lean-rules.git` and run `lean-rules ...`.
+
+### Option B: From a local clone
+
 1. **Validate all packs** (frontmatter schema + token budgets):
    ```bash
    python scripts/sync.py validate

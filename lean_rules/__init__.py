@@ -1,0 +1,1 @@
+"""Lean Rules CLI package."""

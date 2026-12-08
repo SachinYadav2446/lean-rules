@@ -32,6 +32,7 @@ class TestLeanRulesCLI(unittest.TestCase):
                 "rules/verification-first",
                 "rules/minimal-diff",
                 "rules/security-hygiene",
+                "rules/error-handling",
                 "stacks/go",
             ],
         )

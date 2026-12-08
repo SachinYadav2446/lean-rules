@@ -74,16 +74,24 @@ Or install once with `pip install git+https://github.com/SachinYadav2446/lean-ru
 <!-- CATALOG:START -->
 | Pack | Category | Est. Tokens | Prevents |
 | :--- | :--- | ---: | :--- |
+| [`rules/error-handling`](rules/error-handling.md) | `rule` | ~127 | Empty catch blocks, generic error messages, and masked failures. |
 | [`rules/git-workflow`](rules/git-workflow.md) | `rule` | ~132 | Unrequested commits, destructive resets, and vague commit messages. |
 | [`rules/minimal-diff`](rules/minimal-diff.md) | `rule` | ~110 | Unrequested reformatting, noisy diffs, and accidental regressions in untouched code. |
 | [`rules/security-hygiene`](rules/security-hygiene.md) | `rule` | ~132 | Hardcoded secrets, injection vulnerabilities, and unsafe deserialization. |
 | [`rules/verification-first`](rules/verification-first.md) | `rule` | ~126 | Hallucinated passes, skipped checks, and reporting unverified edits as working. |
 | [`stacks/docker`](stacks/docker.md) | `stack` | ~129 | Bloated images, running as root, and busted layer caching. |
 | [`stacks/fastapi`](stacks/fastapi.md) | `stack` | ~151 | Blocking the event loop, unvalidated payloads, and leaking internal exceptions. |
+| [`stacks/github-actions`](stacks/github-actions.md) | `stack` | ~143 | Over-privileged tokens, unpinned third-party actions, and redundant CI runs. |
 | [`stacks/go`](stacks/go.md) | `stack` | ~121 | Swallowed errors, context-less goroutines, and unformatted Go code. |
+| [`stacks/postgres-sql`](stacks/postgres-sql.md) | `stack` | ~124 | Unindexed foreign keys, destructive migrations, and N+1 queries. |
 | [`stacks/python-pytest`](stacks/python-pytest.md) | `stack` | ~143 | Unscoped test runs, missing type hints, and brittle unittest boilerplate. |
+| [`stacks/react-vite`](stacks/react-vite.md) | `stack` | ~134 | Stale effect closures, prop-drilling bloat, and unprefixed env leaks. |
+| [`stacks/rust`](stacks/rust.md) | `stack` | ~143 | Unchecked .unwrap() in production code and unlinted Rust commits. |
+| [`stacks/tailwind-css`](stacks/tailwind-css.md) | `stack` | ~132 | Arbitrary value sprawl, conflicting utility classes, and inaccessible contrast. |
 | [`stacks/typescript-nextjs`](stacks/typescript-nextjs.md) | `stack` | ~136 | Unnecessary 'use client' directives, untyped any leaks, and skipped typechecks. |
 | [`skills/debugging`](skills/debugging/SKILL.md) | `skill` | ~175 | Shotgun edits, symptom masking, and fixing the wrong layer. |
+| [`skills/incident-triage`](skills/incident-triage/SKILL.md) | `skill` | ~169 | Prolonged outages, blind restarts, and lost forensic evidence. |
+| [`skills/migration-safe`](skills/migration-safe/SKILL.md) | `skill` | ~177 | Table locks, breaking live deployments, and irreversible data loss. |
 | [`skills/pr-review`](skills/pr-review/SKILL.md) | `skill` | ~176 | Nitpicky style reviews that miss logic bugs, regressions, or missing tests. |
 | [`skills/test-writing`](skills/test-writing/SKILL.md) | `skill` | ~159 | Over-mocked tests, missing edge cases, and flaky assertions. |
 <!-- CATALOG:END -->

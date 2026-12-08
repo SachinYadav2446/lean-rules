@@ -55,9 +55,28 @@ Author once in this repository's canonical Markdown + YAML frontmatter format, t
      --out ./.cursor/rules
    ```
 
+## Pack Catalog
+
+<!-- CATALOG:START -->
+| Pack | Category | Est. Tokens | Prevents |
+| :--- | :--- | ---: | :--- |
+| [`rules/git-workflow`](rules/git-workflow.md) | `rule` | ~132 | Unrequested commits, destructive resets, and vague commit messages. |
+| [`rules/minimal-diff`](rules/minimal-diff.md) | `rule` | ~110 | Unrequested reformatting, noisy diffs, and accidental regressions in untouched code. |
+| [`rules/security-hygiene`](rules/security-hygiene.md) | `rule` | ~132 | Hardcoded secrets, injection vulnerabilities, and unsafe deserialization. |
+| [`rules/verification-first`](rules/verification-first.md) | `rule` | ~126 | Hallucinated passes, skipped checks, and reporting unverified edits as working. |
+| [`stacks/docker`](stacks/docker.md) | `stack` | ~129 | Bloated images, running as root, and busted layer caching. |
+| [`stacks/fastapi`](stacks/fastapi.md) | `stack` | ~151 | Blocking the event loop, unvalidated payloads, and leaking internal exceptions. |
+| [`stacks/go`](stacks/go.md) | `stack` | ~121 | Swallowed errors, context-less goroutines, and unformatted Go code. |
+| [`stacks/python-pytest`](stacks/python-pytest.md) | `stack` | ~143 | Unscoped test runs, missing type hints, and brittle unittest boilerplate. |
+| [`stacks/typescript-nextjs`](stacks/typescript-nextjs.md) | `stack` | ~136 | Unnecessary 'use client' directives, untyped any leaks, and skipped typechecks. |
+| [`skills/debugging`](skills/debugging/SKILL.md) | `skill` | ~175 | Shotgun edits, symptom masking, and fixing the wrong layer. |
+| [`skills/pr-review`](skills/pr-review/SKILL.md) | `skill` | ~176 | Nitpicky style reviews that miss logic bugs, regressions, or missing tests. |
+| [`skills/test-writing`](skills/test-writing/SKILL.md) | `skill` | ~159 | Over-mocked tests, missing edge cases, and flaky assertions. |
+<!-- CATALOG:END -->
+
 ## Design Principles
 
-1. **No generic fluff:** Skip *"write clean code"* or *"handle edge cases."* Include only specific, verifiable rules.
+1. **No generic fluff:** Skip *"write clean code"* or *"handle edge cases."* Include only specific, verifiable rules (see [examples/before-after.md](examples/before-after.md)).
 2. **Strict token budgets:** Always-on rules stay tiny (`<= 250` tokens). Heavy procedures belong in on-demand `skills/`.
 3. **Single source of truth:** Write once, export anywhere.
 4. **Tested & maintained:** Every pack records when it was last verified and what failure mode it prevents.

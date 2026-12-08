@@ -198,12 +198,47 @@ def cmd_export(target: str, pack_ids: list[str], out: str) -> int:
     return 0
 
 
+def cmd_update_readme() -> int:
+    readme_path = ROOT / "README.md"
+    content = readme_path.read_text(encoding="utf-8")
+    start_marker = "<!-- CATALOG:START -->"
+    end_marker = "<!-- CATALOG:END -->"
+    if start_marker not in content or end_marker not in content:
+        print("ERROR: README.md missing CATALOG markers", file=sys.stderr)
+        return 1
+
+    packs = discover_packs()
+    lines = [
+        start_marker,
+        "| Pack | Category | Est. Tokens | Prevents |",
+        "| :--- | :--- | ---: | :--- |",
+    ]
+    for p in packs:
+        cat = str(p.meta.get("category", ""))
+        prevents = str(p.meta.get("prevents", ""))
+        rel_path = p.path.relative_to(ROOT).as_posix()
+        lines.append(f"| [`{p.pack_id}`]({rel_path}) | `{cat}` | ~{p.tokens} | {prevents} |")
+    lines.append(end_marker)
+
+    new_block = "\n".join(lines)
+    updated = re.sub(
+        rf"{re.escape(start_marker)}.*?{re.escape(end_marker)}",
+        new_block,
+        content,
+        flags=re.DOTALL,
+    )
+    readme_path.write_text(updated, encoding="utf-8")
+    print(f"Updated README.md catalog with {len(packs)} packs.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate and export instruction packs.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("validate", help="Validate all packs against SPEC.md")
     sub.add_parser("list", help="List available packs and token estimates")
+    sub.add_parser("update-readme", help="Regenerate the pack catalog table in README.md")
 
     exp = sub.add_parser("export", help="Export packs for a target tool")
     exp.add_argument("--target", required=True, choices=sorted(VALID_TARGETS))
@@ -215,6 +250,8 @@ def main() -> int:
         return cmd_validate()
     if args.command == "list":
         return cmd_list()
+    if args.command == "update-readme":
+        return cmd_update_readme()
     if args.command == "export":
         return cmd_export(args.target, args.packs, args.out)
     return 1
